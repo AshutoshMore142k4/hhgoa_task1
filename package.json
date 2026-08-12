@@ -1,0 +1,12 @@
+{
+  "name": "hhgoa-tools",
+  "private": true,
+  "type": "module",
+  "description": "One-time asset preprocessing scripts. Not deployed.",
+  "scripts": {
+    "prep-assets": "node tools/prep-assets.mjs"
+  },
+  "dependencies": {
+    "pngjs": "^7.0.0"
+  }
+}

@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/* Sampled from the HH Goa 2026 print artwork. */
+:root {
+  --card-green: #06571e;
+  --deep-green: #04431a;
+  --cream: #f9e4c1;
+  --pink: #ce0e4d;
+  --gold: #fbb802;
+  --web-green: #0b6839;
+  --web-yellow: #fee101;
+}
+
+@theme inline {
+  --color-card-green: var(--card-green);
+  --color-deep-green: var(--deep-green);
+  --color-cream: var(--cream);
+  --color-pink: var(--pink);
+  --color-gold: var(--gold);
+  --color-web-green: var(--web-green);
+  --color-web-yellow: var(--web-yellow);
+
+  --font-display: var(--font-imbue);
+  --font-mono: var(--font-victor-mono);
+}
+
+body {
+  background-color: var(--card-green);
+  /* faint halftone wash so the flat green reads as ink on paper, not a CSS swatch */
+  background-image: radial-gradient(circle at 50% 0%, rgb(251 184 2 / 0.14), transparent 62%);
+  background-attachment: fixed;
+  color: var(--cream);
+  font-family: var(--font-victor-mono), ui-monospace, monospace;
+}
+
+/* Viewfinder sweep on /scan. */
+@keyframes scanline {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(calc(100% - 2px));
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
