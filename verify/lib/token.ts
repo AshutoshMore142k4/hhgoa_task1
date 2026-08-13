@@ -1,16 +1,17 @@
 // Validates HMAC-signed builder card tokens. Read-only twin of studio/lib/token.ts —
 // verify never signs, so it carries no sign() function even though the secret is shared.
-// The wire format is studio's and is NOT negotiable here: base64url("roleCode|YYYYMMDD|name")
-// + "." + first 12 chars of base64url(HMAC-SHA256(payload)). builderId and title are absent
-// from the payload (QR density) and are re-derived via expand().
+// The wire format is studio's and is NOT negotiable here:
+//   base64url("roleCode|YYYYMMDD|team|name") + "." + first 12 chars of base64url(HMAC-SHA256)
+// builderId is absent from the payload (QR density) and is re-derived via the same
+// builderId.ts logic. team IS carried, because it is user input and cannot be derived.
 import crypto from "node:crypto";
-import { ROLES, builderId as makeBuilderId, builderTitle } from "./builderId.ts";
+import { ROLES, SOLO_TEAM, builderId as makeBuilderId, cleanTeam } from "./builderId.ts";
 
 export type CardData = {
   name: string;
   role: string;
   builderId: string;
-  title: string;
+  team: string;
   date: string;
 };
 
@@ -30,20 +31,20 @@ function hmac(payload: string, secret: string): string {
   return base64url(crypto.createHmac("sha256", secret).update(payload).digest()).slice(0, SIG_LEN);
 }
 
-// roleCode and date are fixed-width, so name goes last and may contain any character
-// including the "|" delimiter.
-function decodePayload(payload: string): { roleCode: string; name: string; date: string } | null {
+// roleCode, date and team are all delimiter-free, so name goes last and may contain any
+// character including "|". Must mirror encodePayload in studio/lib/token.ts exactly.
+function decodePayload(
+  payload: string
+): { roleCode: string; team: string; name: string; date: string } | null {
   const raw = base64urlDecode(payload).toString("utf8");
-  const first = raw.indexOf("|");
-  const second = raw.indexOf("|", first + 1);
-  if (first < 0 || second < 0) return null;
+  const parts = raw.split("|");
+  if (parts.length < 4) return null;
 
-  const roleCode = raw.slice(0, first);
-  const date = raw.slice(first + 1, second);
-  const name = raw.slice(second + 1);
+  const [roleCode, date, team] = parts;
+  const name = parts.slice(3).join("|");
   if (!roleCode || !name || !/^\d{8}$/.test(date)) return null;
 
-  return { roleCode, name, date: `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}` };
+  return { roleCode, team, name, date: `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}` };
 }
 
 export function verify(token: string, secret: string): { valid: true; data: CardData } | { valid: false } {
@@ -69,7 +70,7 @@ export function verify(token: string, secret: string): { valid: true; data: Card
         name: input.name,
         role: ROLES.find((r) => r.code === input.roleCode)?.label ?? input.roleCode,
         builderId: makeBuilderId(input.name, input.roleCode),
-        title: builderTitle(input.name, input.roleCode),
+        team: cleanTeam(input.team) || SOLO_TEAM,
         date: input.date,
       },
     };

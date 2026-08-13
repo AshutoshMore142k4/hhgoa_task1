@@ -107,7 +107,7 @@ export default async function Page(props: PageProps<"/v/[token]">) {
     );
   }
 
-  const { name, title, role, builderId, date } = result.data;
+  const { name, team, role, builderId, date } = result.data;
 
   return (
     <Shell className="bg-[#06571E]">
@@ -134,7 +134,7 @@ export default async function Page(props: PageProps<"/v/[token]">) {
           </h1>
 
           <dl className="mt-6 flex flex-col gap-4">
-            <Field label="Designation" value={title} big />
+            <Field label="Team" value={team} big />
             <Field label="Stack" value={role} />
             <Field label="Builder ID" value={builderId} />
             <Field label="Issued" value={date} />
@@ -162,7 +162,7 @@ export async function generateMetadata(props: PageProps<"/v/[token]">): Promise<
       : "Builder ID verification · Hacker House Goa 2026";
   const description =
     result.state === "valid"
-      ? `${result.data.name} — ${result.data.title} (${result.data.role}). Builder ID ${result.data.builderId}, issued by Hacker House Goa 2026.`
+      ? `${result.data.name} — ${result.data.role}, team ${result.data.team}. Builder ID ${result.data.builderId}, issued by Hacker House Goa 2026.`
       : "Check whether a Builder ID card was issued by Hacker House Goa 2026.";
 
   // Verification results carry a person's name; keep them out of search results.

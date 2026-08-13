@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import QRCode from "qrcode";
 import { sign, verify, expand } from "./token.ts";
-import { builderId as makeBuilderId, builderTitle } from "./builderId.ts";
+import { builderId as makeBuilderId, SOLO_TEAM, TEAM_MAX } from "./builderId.ts";
 import { QRBOX, EXPORT_SCALE } from "./layout.ts";
 
 const SECRET = "test-secret-do-not-use-in-prod";
-const INPUT = { name: "Madhavan Singh", roleCode: "FS", date: "2026-08-12" };
+const INPUT = { name: "Madhavan Singh", roleCode: "FS", team: "Build Ship Repeat", date: "2026-08-12" };
 
 test("sign then verify roundtrips the signed fields", () => {
   const result = verify(sign(INPUT, SECRET), SECRET);
@@ -16,11 +16,31 @@ test("sign then verify roundtrips the signed fields", () => {
   assert.equal(result.valid && result.data.role, "Full Stack");
 });
 
-test("verify re-derives builderId and title rather than trusting the token", () => {
+test("verify re-derives builderId rather than trusting the token", () => {
   const result = verify(sign(INPUT, SECRET), SECRET);
   assert.equal(result.valid, true);
   assert.equal(result.valid && result.data.builderId, makeBuilderId(INPUT.name, INPUT.roleCode));
-  assert.equal(result.valid && result.data.title, builderTitle(INPUT.name, INPUT.roleCode));
+});
+
+test("team survives the roundtrip, since it cannot be derived", () => {
+  const result = verify(sign(INPUT, SECRET), SECRET);
+  assert.equal(result.valid, true);
+  assert.equal(result.valid && result.data.team, "Build Ship Repeat");
+});
+
+test("a blank team falls back to the solo label rather than an empty bar", () => {
+  const result = verify(sign({ ...INPUT, team: "" }, SECRET), SECRET);
+  assert.equal(result.valid, true);
+  assert.equal(result.valid && result.data.team, SOLO_TEAM);
+});
+
+// A "|" in the team field would shift every later field when decoded, putting part of the
+// team name into the holder's name. cleanTeam strips it before it ever reaches the payload.
+test("a team name containing the delimiter cannot corrupt the name field", () => {
+  const result = verify(sign({ ...INPUT, team: "Ship|It", name: "Ada Lovelace" }, SECRET), SECRET);
+  assert.equal(result.valid, true);
+  assert.equal(result.valid && result.data.name, "Ada Lovelace");
+  assert.equal(result.valid && result.data.team, "Ship It");
 });
 
 test("tampered payload is rejected", () => {
@@ -60,16 +80,23 @@ test("unicode names survive the roundtrip", () => {
 });
 
 test("expand maps an unknown role code to itself rather than crashing", () => {
-  assert.equal(expand({ name: "X", roleCode: "ZZ", date: "2026-08-12" }).role, "ZZ");
+  assert.equal(expand({ name: "X", roleCode: "ZZ", team: "T", date: "2026-08-12" }).role, "ZZ");
 });
 
-// The whole point of the compact payload: keep the QR low-version so it stays scannable
-// at the size the card artwork's QR box allows. Derived from the real layout constants and
-// EXPORT_SCALE so shrinking the box or fattening the payload fails here rather than in the wild.
+// The whole point of the compact payload: keep the QR low-version so it stays scannable at
+// the size the card artwork's QR box allows. Team name is the one user-supplied field that
+// cannot be derived, so it is also the one that can push the QR over — this test is what
+// caps TEAM_MAX. Derived from the real layout constants and EXPORT_SCALE so shrinking the
+// box or fattening the payload fails here rather than in the wild.
 test("a realistic production URL stays scannable in the card's QR box", async () => {
   const longestName = "Priyanka Venkataraman".padEnd(40, "x"); // API clamps names to 40 chars
-  const token = sign({ name: longestName, roleCode: "FS", date: "2026-10-28" }, SECRET);
-  const url = `https://hhgoa-verify.vercel.app/v/${token}`;
+  const longestTeam = "T".repeat(TEAM_MAX);
+  const token = sign(
+    { name: longestName, roleCode: "FS", team: longestTeam, date: "2026-10-28" },
+    SECRET
+  );
+  // A longer deployed origin than the current one, so the margin survives a rename.
+  const url = `https://hhgoa-task1-verify.vercel.app/v/${token}`;
   const qr = QRCode.create(url, { errorCorrectionLevel: "M" });
 
   const drawnPx = (Math.min(QRBOX.w, QRBOX.h) - 16) * EXPORT_SCALE;

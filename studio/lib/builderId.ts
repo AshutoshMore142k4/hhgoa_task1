@@ -29,12 +29,18 @@ export function builderId(name: string, roleCode: string): string {
   return `HH-GOA-${roleCode}-${builderNumber(name, roleCode)}`;
 }
 
-const TITLE_ADJ = ["Signal", "Rhythm", "Sunset", "Horizon", "Current", "Circuit", "Monsoon", "Tidal", "Analog", "Neon"];
-const TITLE_NOUN = ["Booster", "Weaver", "Runner", "Anchor", "Pilot", "Forger", "Wrangler", "Surfer", "Architect", "Conductor"];
+// The card's pink bar used to carry a generated "builder title" (e.g. "Sunset Runner").
+// It now carries the holder's team name, which is user-supplied and therefore travels in
+// the signed token rather than being derived here.
+export const TEAM_MAX = 24;
 
-export function builderTitle(name: string, roleCode: string): string {
-  const h = hash(`${name.trim().toLowerCase()}::${roleCode}::title`);
-  const adj = TITLE_ADJ[h % TITLE_ADJ.length];
-  const noun = TITLE_NOUN[(h >> 4) % TITLE_NOUN.length];
-  return `${adj} ${noun}`;
+/** Shown on the card and the verifier when someone isn't on a team. */
+export const SOLO_TEAM = "SOLO BUILDER";
+
+/**
+ * Team names are user input that ends up inside a "|"-delimited token payload, so the
+ * delimiter has to go or it would shift every field after it when decoded.
+ */
+export function cleanTeam(team: string): string {
+  return team.replace(/\|/g, " ").replace(/\s+/g, " ").trim().slice(0, TEAM_MAX);
 }

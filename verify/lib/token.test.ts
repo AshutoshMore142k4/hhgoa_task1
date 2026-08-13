@@ -8,45 +8,59 @@ const SECRET = "test-secret-do-not-use-in-prod";
 
 // Builds a token the same way studio/lib/token.ts's sign() does, without importing
 // across the app boundary — keeps this app's test self-contained.
-function makeToken(input: { name: string; roleCode: string; date: string }, secret = SECRET): string {
+function makeToken(
+  input: { name: string; roleCode: string; team: string; date: string },
+  secret = SECRET
+): string {
   const b64url = (buf: Buffer) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const payload = b64url(Buffer.from(`${input.roleCode}|${input.date.replace(/-/g, "")}|${input.name}`, "utf8"));
+  const payload = b64url(
+    Buffer.from(`${input.roleCode}|${input.date.replace(/-/g, "")}|${input.team}|${input.name}`, "utf8")
+  );
   const sig = b64url(crypto.createHmac("sha256", secret).update(payload).digest()).slice(0, 12);
   return `${payload}.${sig}`;
 }
 
-const INPUT = { name: "Madhavan Singh", roleCode: "FS", date: "2026-10-28" };
+const INPUT = { name: "Madhavan Singh", roleCode: "FS", team: "Build Ship Repeat", date: "2026-10-28" };
 
 // Golden vectors captured from studio's real sign(). makeToken() above is a transcription
 // and could drift with it; these literals cannot. If this test fails, verify and studio
 // have diverged and every genuine card is about to be rejected.
 test("accepts a token literally produced by studio's signer", () => {
-  const result = verify("RlN8MjAyNjEwMjh8TWFkaGF2YW4gU2luZ2g.jrSB8YcovB-o", SECRET);
+  const result = verify("RlN8MjAyNjEwMjh8QnVpbGQgU2hpcCBSZXBlYXR8TWFkaGF2YW4gU2luZ2g.rJJJObgtdTpc", SECRET);
   assert.deepEqual(result.valid && result.data, {
     name: "Madhavan Singh",
     role: "Full Stack",
     builderId: "HH-GOA-FS-0507",
-    title: "Tidal Wrangler",
+    team: "Build Ship Repeat",
     date: "2026-10-28",
   });
 });
 
 test("accepts a studio token carrying non-ASCII name and a different role", () => {
-  const result = verify("QUl8MjAyNjEwMzF8QW5hbnlhIEl5ZXItUsO2w58.uF4l3SEG0VE_", SECRET);
+  const result = verify("QUl8MjAyNjEwMzF8TW9uc29vbiBDaXJjdWl0fEFuYW55YSBJeWVyLVLDtsOf.IpQDf6a7Cc1T", SECRET);
   assert.deepEqual(result.valid && result.data, {
     name: "Ananya Iyer-Röß",
     role: "AI / ML",
     builderId: "HH-GOA-AI-8504",
-    title: "Current Forger",
+    team: "Monsoon Circuit",
     date: "2026-10-31",
   });
 });
 
-// The payload delimiter is "|" and name is last precisely so a name may contain one.
+// The payload delimiter is "|" and name is last precisely so a name may contain one. The
+// team field is cleaned of delimiters upstream, so it can never eat into the name.
 test("accepts a studio token whose name contains the delimiter", () => {
-  const result = verify("RFN8MjAyNjEwMjl8UGlwZXxOYW1l.uCbv8Zfc_pRB", SECRET);
+  const result = verify("RFN8MjAyNjEwMjl8U2hpcCBJdHxQaXBlfE5hbWU.RqrMYN7HzEJe", SECRET);
   assert.equal(result.valid && result.data.name, "Pipe|Name");
+  assert.equal(result.valid && result.data.team, "Ship It");
   assert.equal(result.valid && result.data.role, "Design");
+});
+
+// An empty team segment must render as the solo label, not a blank field on the panel.
+test("accepts a studio token with no team and shows the solo label", () => {
+  const result = verify("QkV8MjAyNjEwMzB8fFNvbG8gU2Ft.6F7RmzHZ4ODa", SECRET);
+  assert.equal(result.valid && result.data.name, "Solo Sam");
+  assert.equal(result.valid && result.data.team, "SOLO BUILDER");
 });
 
 test("verifies a token signed with the matching secret", () => {

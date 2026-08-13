@@ -1,6 +1,7 @@
 import QRCode from "qrcode";
 import JsBarcode from "jsbarcode";
 import { applyEffect, type Effect } from "./effects";
+import { SOLO_TEAM } from "./builderId";
 import {
   ARCH,
   BARCODE_BOX,
@@ -22,7 +23,7 @@ import {
 export type CardFields = {
   name: string;
   role: string;
-  title: string;
+  team: string;
   builderId: string;
   verifyUrl: string;
 };
@@ -169,11 +170,11 @@ export async function renderFront(
   ctx.fillStyle = CARD_GREEN;
   ctx.fillText(name, NAMEPLATE.x + NAMEPLATE.w / 2, NAMEPLATE.y + NAMEPLATE.h / 2 + 2);
 
-  const title = (fields.title || "BUILDER").toUpperCase();
-  const titleSize = fitText(ctx, title, TITLEBAR.w - 190, 46, fonts.display);
-  ctx.font = `${titleSize}px ${fonts.display}`;
+  const team = (fields.team || SOLO_TEAM).toUpperCase();
+  const teamSize = fitText(ctx, team, TITLEBAR.w - 190, 46, fonts.display);
+  ctx.font = `${teamSize}px ${fonts.display}`;
   ctx.fillStyle = CARD_GOLD;
-  ctx.fillText(title, TITLEBAR.x + TITLEBAR.w / 2, TITLEBAR.y + TITLEBAR.h / 2 + 1);
+  ctx.fillText(team, TITLEBAR.x + TITLEBAR.w / 2, TITLEBAR.y + TITLEBAR.h / 2 + 1);
 
   const role = (fields.role || "BUILDER").toUpperCase();
   const roleSize = fitText(ctx, role, STACK_VALUE.x2 - STACK_VALUE.x1 - 10, 34, fonts.mono);
@@ -250,15 +251,15 @@ export async function renderBack(
   ctx.fillStyle = CARD_CREAM;
   ctx.fillText(name, CARD.w / 2, 610);
 
-  // Designation band, echoing the front's pink title bar.
+  // Team band, echoing the front's pink bar.
   const bandY = 664;
   ctx.fillStyle = CARD_PINK;
   ctx.fillRect(140, bandY, CARD.w - 280, 78);
-  const title = (fields.title || "BUILDER").toUpperCase();
-  const titleSize = fitText(ctx, title, CARD.w - 340, 42, fonts.display);
-  ctx.font = `${titleSize}px ${fonts.display}`;
+  const team = (fields.team || SOLO_TEAM).toUpperCase();
+  const teamSize = fitText(ctx, team, CARD.w - 340, 42, fonts.display);
+  ctx.font = `${teamSize}px ${fonts.display}`;
   ctx.fillStyle = CARD_GOLD;
-  ctx.fillText(title, CARD.w / 2, bandY + 41);
+  ctx.fillText(team, CARD.w / 2, bandY + 41);
 
   ctx.font = `24px ${fonts.mono}`;
   ctx.fillStyle = CARD_CREAM;

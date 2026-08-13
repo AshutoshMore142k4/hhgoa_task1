@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { archivoBlack, victorMono } from "@/app/fonts";
 import { loadPhoto } from "@/lib/loadPhoto";
 import { EFFECTS, EFFECT_LABELS, type Effect } from "@/lib/effects";
-import { ROLES, builderId as makeBuilderId, builderTitle } from "@/lib/builderId";
+import { ROLES, TEAM_MAX, builderId as makeBuilderId, cleanTeam } from "@/lib/builderId";
 import {
   IDENTITY,
   canvasToBlob,
@@ -43,6 +43,7 @@ export default function Studio() {
 
   const [name, setName] = useState("");
   const [roleCode, setRoleCode] = useState<string>(ROLES[0].code);
+  const [team, setTeam] = useState("");
   const [effect, setEffect] = useState<Effect>("normal");
   const [mode, setMode] = useState<Mode>("card");
   const [transform, setTransform] = useState<Transform>(IDENTITY);
@@ -62,12 +63,12 @@ export default function Studio() {
   const role = ROLES.find((r) => r.code === roleCode) ?? ROLES[0];
   const displayName = name.trim() || "YOUR NAME";
   const builderId = makeBuilderId(displayName, roleCode);
-  const title = builderTitle(displayName, roleCode);
+  const cleanedTeam = cleanTeam(team);
 
   const fields: CardFields = {
     name: displayName,
     role: role.label,
-    title,
+    team: cleanedTeam,
     builderId,
     verifyUrl,
   };
@@ -79,7 +80,7 @@ export default function Studio() {
         const res = await fetch("/api/sign", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: displayName, roleCode }),
+          body: JSON.stringify({ name: displayName, roleCode, team: cleanedTeam }),
         });
         if (!res.ok) return;
         const json = await res.json();
@@ -89,7 +90,7 @@ export default function Studio() {
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [displayName, roleCode]);
+  }, [displayName, roleCode, cleanedTeam]);
 
   // Re-render whenever anything visual changes. A sequence guard drops stale async renders.
   useEffect(() => {
@@ -107,7 +108,7 @@ export default function Studio() {
       }
     })().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photo, effect, transform, mode, fontsReady, displayName, role.label, builderId, title, verifyUrl]);
+  }, [photo, effect, transform, mode, fontsReady, displayName, role.label, builderId, cleanedTeam, verifyUrl]);
 
   const onFile = useCallback(async (file: File | undefined) => {
     if (!file) return;
@@ -237,9 +238,23 @@ export default function Studio() {
                 </select>
               </Field>
 
+              <Field label="Team name">
+                <input
+                  value={team}
+                  onChange={(e) => setTeam(e.target.value)}
+                  placeholder="Build Ship Repeat"
+                  maxLength={TEAM_MAX}
+                  className="w-full rounded-lg border-2 border-cream/30 bg-black/20 px-4 py-3 text-site-cream outline-none focus:border-gold"
+                />
+                <p className="mt-1 text-[11px] text-site-cream/55">
+                  Optional — shows on the card and on the verify page. Leave blank for{" "}
+                  <span className="text-site-cream/75">Solo Builder</span>.
+                </p>
+              </Field>
+
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <Readout label="Builder ID" value={builderId} />
-                <Readout label="Builder title" value={title} />
+                <Readout label="Team" value={cleanedTeam || "Solo builder"} />
               </div>
             </>
           )}

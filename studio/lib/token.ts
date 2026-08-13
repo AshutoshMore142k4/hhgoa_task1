@@ -5,11 +5,12 @@
 // from version 5 to version 10 (2.2 px/module at the card's QR box size, below the
 // ~3 px floor). Both are pure functions of name+role, so verify() re-derives them.
 import crypto from "node:crypto";
-import { ROLES, builderId as makeBuilderId, builderTitle } from "./builderId.ts";
+import { ROLES, SOLO_TEAM, builderId as makeBuilderId, cleanTeam } from "./builderId.ts";
 
 export type CardInput = {
   name: string;
   roleCode: string;
+  team: string;
   date: string; // YYYY-MM-DD
 };
 
@@ -17,7 +18,7 @@ export type CardData = {
   name: string;
   role: string;
   builderId: string;
-  title: string;
+  team: string;
   date: string;
 };
 
@@ -37,26 +38,27 @@ function hmac(payload: string, secret: string): string {
   return base64url(crypto.createHmac("sha256", secret).update(payload).digest()).slice(0, SIG_LEN);
 }
 
-// roleCode and date are fixed-width, so name goes last and may contain any character
-// including the "|" delimiter.
+// roleCode, date and team are all delimiter-free (team via cleanTeam), so name goes last
+// and may still contain any character including "|".
 function encodePayload(input: CardInput): string {
-  const compact = `${input.roleCode}|${input.date.replace(/-/g, "")}|${input.name}`;
+  const team = cleanTeam(input.team ?? "");
+  const compact = `${input.roleCode}|${input.date.replace(/-/g, "")}|${team}|${input.name}`;
   return base64url(Buffer.from(compact, "utf8"));
 }
 
 function decodePayload(payload: string): CardInput | null {
   const raw = base64urlDecode(payload).toString("utf8");
-  const first = raw.indexOf("|");
-  const second = raw.indexOf("|", first + 1);
-  if (first < 0 || second < 0) return null;
+  const parts = raw.split("|");
+  if (parts.length < 4) return null;
 
-  const roleCode = raw.slice(0, first);
-  const date = raw.slice(first + 1, second);
-  const name = raw.slice(second + 1);
+  const [roleCode, date, team] = parts;
+  // Everything after the third delimiter is the name, so a "|" in someone's name survives.
+  const name = parts.slice(3).join("|");
   if (!roleCode || !name || !/^\d{8}$/.test(date)) return null;
 
   return {
     roleCode,
+    team,
     name,
     date: `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`,
   };
@@ -68,7 +70,7 @@ export function expand(input: CardInput): CardData {
     name: input.name,
     role: role?.label ?? input.roleCode,
     builderId: makeBuilderId(input.name, input.roleCode),
-    title: builderTitle(input.name, input.roleCode),
+    team: cleanTeam(input.team ?? "") || SOLO_TEAM,
     date: input.date,
   };
 }

@@ -77,7 +77,7 @@ export default async function Image({ params }: { params: Promise<{ token: strin
             </div>
             {/* One text child, not three — Satori demands display:flex on any multi-child node. */}
             <div style={{ fontSize: 40, color: GOLD, marginTop: 16 }}>
-              {`${data.title} · ${data.role}`}
+              {`${data.team} · ${data.role}`}
             </div>
           </div>
         ) : (
