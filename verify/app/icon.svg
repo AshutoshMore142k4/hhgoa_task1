@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Hacker House Goa">
+  <!-- Favicon: the event's sunset-over-water motif, reduced to shapes that still read at
+       16px. Deep card green ground, yellow half-sun on the horizon, two reflection bars.
+       Detail beyond this (palms, rays past three) turns to mush at tab size. -->
+  <rect width="32" height="32" rx="7" fill="#06571E"/>
+  <g stroke="#FEE101" stroke-width="2.1" stroke-linecap="round">
+    <path d="M16 9.4V6.5"/>
+    <path d="M9.2 13.2 7.2 11.2"/>
+    <path d="M22.8 13.2 24.8 11.2"/>
+  </g>
+  <path d="M8.2 20.2a7.8 7.8 0 0 1 15.6 0Z" fill="#FEE101"/>
+  <!-- Reflection reads as two solid bars of decreasing width. A faded second bar goes
+       olive against the green once the browser downscales it to 16px. -->
+  <rect x="8.2" y="22.6" width="15.6" height="2.1" rx="1.05" fill="#FEE101"/>
+  <rect x="12.4" y="26.4" width="7.2" height="1.9" rx=".95" fill="#FEE101"/>
+</svg>

@@ -38,7 +38,7 @@ export default function Hero() {
       ref={ref}
       // Bottom padding reserves the horizon's band so the wordmark centres in the space
       // above it — the poster's composition, not floating over the sea.
-      className="hero-layer grain relative flex min-h-[100svh] flex-col items-center justify-center overflow-hidden px-4 pb-[38svh] pt-20 text-center"
+      className="hero-layer grain relative flex min-h-[100svh] flex-col items-center justify-center overflow-hidden px-4 pb-[42svh] pt-20 text-center"
     >
       {/* ---- background, all decorative ---- */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
@@ -52,9 +52,10 @@ export default function Hero() {
           style={{ background: "radial-gradient(circle, #ce0e4d 0%, transparent 62%)" }}
         />
 
-        {/* Sun rays behind the wordmark. */}
+        {/* Faint texture behind the wordmark only. Kept small and dim so it doesn't crowd
+            the CTA or compete with the illustration's own sun, which has real rays. */}
         <div
-          className="slow-spin absolute left-1/2 top-1/2 h-[120vmin] w-[120vmin] -translate-x-1/2 -translate-y-1/2 opacity-[0.10]"
+          className="slow-spin absolute left-1/2 top-[38%] h-[70vmin] w-[70vmin] -translate-x-1/2 -translate-y-1/2 opacity-[0.045]"
           style={{
             background:
               "repeating-conic-gradient(from 0deg, #fee101 0deg 5deg, transparent 5deg 11deg)",
@@ -82,7 +83,7 @@ export default function Hero() {
 
         {/* Goa horizon along the foot of the hero — the poster's own composition:
             wordmark up top, sun and sea below. */}
-        <div className="absolute inset-x-0 bottom-0 h-[40svh] min-h-[240px]">
+        <div className="absolute inset-x-0 bottom-0 h-[44svh] min-h-[260px]">
           <BeachScene />
         </div>
       </div>
@@ -151,21 +152,6 @@ export default function Hero() {
             ↓
           </span>
         </button>
-        <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-site-cream/45">
-          Less noise. More signal.
-        </p>
-
-        {/* Scroll cue sits in flow rather than pinned to the bottom, where it would land on
-            the horizon's cream sand and disappear. */}
-        <svg
-          aria-hidden
-          className="cue-bounce h-5 w-5 text-site-cream/50"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-        >
-          <path d="M6 9l6 6 6-6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
       </div>
     </section>
   );

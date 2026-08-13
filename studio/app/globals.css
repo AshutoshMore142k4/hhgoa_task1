@@ -98,22 +98,6 @@ body {
   will-change: transform, opacity;
 }
 
-@keyframes cue-bounce {
-  0%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.5;
-  }
-  50% {
-    transform: translateY(9px);
-    opacity: 1;
-  }
-}
-
-.cue-bounce {
-  animation: cue-bounce 1.9s ease-in-out infinite;
-}
-
 /* Background: two soft colour fields drifting on different periods so the hero
    never sits perfectly still. Large, blurred and dim — depth, not decoration. */
 @keyframes drift-a {
@@ -226,15 +210,133 @@ body {
 
 @keyframes boat-drift {
   0% {
-    transform: translateX(-30px);
+    transform: translateX(180px);
   }
   100% {
-    transform: translateX(760px);
+    transform: translateX(1240px);
   }
 }
 
 .boat-drift {
-  animation: boat-drift 58s linear infinite;
+  animation: boat-drift 64s linear infinite;
+}
+
+/* Second boat, opposite direction and slower, so the bay never looks staged. */
+@keyframes boat-drift-slow {
+  0% {
+    transform: translateX(1240px) scaleX(-1);
+  }
+  100% {
+    transform: translateX(140px) scaleX(-1);
+  }
+}
+
+.boat-drift-slow {
+  animation: boat-drift-slow 96s linear infinite;
+}
+
+/* The sun breathes rather than sits. Origin is the disc centre so it grows evenly. */
+@keyframes sun-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.022);
+  }
+}
+
+.sun-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sun-breathe 6s ease-in-out infinite;
+}
+
+/* Very slow counter-rotation under the ray pulse — two periods that never quite line up. */
+@keyframes ray-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ray-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ray-spin 220s linear infinite;
+}
+
+/* Reflection bands stretch and fade like light on moving water. */
+@keyframes shimmer {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleX(1.16);
+    opacity: 0.7;
+  }
+}
+
+.shimmer {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: shimmer 3.4s ease-in-out infinite;
+}
+
+/* A flock crossing the sky, rising slightly as it goes. */
+@keyframes bird-fly {
+  0% {
+    transform: translate(-140px, 20px);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(560px, -40px);
+    opacity: 0;
+  }
+}
+
+.bird-fly {
+  animation: bird-fly 26s linear infinite;
+}
+
+/* Vespa putters the length of the sand, then loops. Off-screen for most of the cycle. */
+@keyframes vespa-pass {
+  0% {
+    transform: translateX(-120px);
+  }
+  55%,
+  100% {
+    transform: translateX(1560px);
+  }
+}
+
+.vespa-pass {
+  animation: vespa-pass 42s linear infinite;
+}
+
+/* Warm windows waking up in the village. */
+@keyframes window-glow {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.window-glow {
+  animation: window-glow 5.5s ease-in-out infinite;
 }
 
 /* Riso-print grain, matching the card artwork's texture. */
@@ -369,7 +471,6 @@ body {
   .slow-spin,
   .goa-badge,
   .letter,
-  .cue-bounce,
   .drift-a,
   .drift-b,
   .twinkle,
@@ -377,9 +478,27 @@ body {
   .card-float,
   .palm-sway,
   .ray-pulse,
+  .ray-spin,
   .wave-drift,
-  .boat-drift {
+  .boat-drift,
+  .boat-drift-slow,
+  .sun-breathe,
+  .shimmer,
+  .bird-fly,
+  .vespa-pass,
+  .window-glow {
     animation: none !important;
+  }
+
+  /* bird-fly and vespa-pass start off-screen and fade in, so cancelling them mid-flight
+     would strand both outside the frame. Park them somewhere sensible instead. */
+  .bird-fly {
+    transform: translate(220px, -10px) !important;
+    opacity: 1 !important;
+  }
+
+  .vespa-pass {
+    transform: translateX(520px) !important;
   }
 
   /* Entrance animations use `both`, so cancelling them would leave elements stuck at
