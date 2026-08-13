@@ -17,10 +17,10 @@ Two independently deployed apps:
 ## What it makes
 
 **Builder ID card (front)** — your artwork from `assets/id card rename.png`, with the photo
-composited into the arch and name, designation, stack/role, Builder ID, a live QR and a real
+composited into the arch and name, team, stack/role, Builder ID, a live QR and a real
 Code128 barcode drawn on top. The illustration is never redrawn, only overlaid.
 
-**Builder ID card (back)** — generated: logo, holder name, designation band, large QR with
+**Builder ID card (back)** — generated: logo, holder name, team band, large QR with
 SCAN TO VERIFY, and the Builder ID.
 
 **PFP frame** — 1024×1024 profile picture. The photo fills the square and all branding sits in
@@ -89,16 +89,18 @@ There is **no database**. The QR encodes everything it needs, signed so it canno
 ```
 https://<verify-domain>/v/<payload>.<sig>
 
-payload = base64url("roleCode|YYYYMMDD|name")
+payload = base64url("roleCode|YYYYMMDD|team|name")
 sig     = base64url(HMAC-SHA256(payload, HHGOA_SIGNING_SECRET)).slice(0, 12)
 ```
 
-`builderId` and `title` are **not** in the payload — they are pure functions of name + role, so
-the verifier re-derives them. That keeps the URL ~82 characters, which keeps the QR at version 5
-instead of version 10. At the size the artwork's QR box allows, that is the difference between
-6.7 px per module and 2.2 — the latter is below the practical floor for scanning off a screen,
-especially after X downscales a shared image. `studio/lib/token.test.ts` fails the build if the
-payload ever grows enough to push the QR back up.
+`builderId` is **not** in the payload — it's a pure function of name + role, so the verifier
+re-derives it. `team` **is** in the payload: it's free-text the holder chose, so unlike
+`builderId` there's nothing to derive it from. It's capped at `TEAM_MAX` (24 chars) specifically
+to keep the QR at version 8 rather than climbing further — at the size the artwork's QR box
+allows, that's the difference between ~5.7 px per module and something below the practical floor
+for scanning off a screen, especially after X downscales a shared image.
+`studio/lib/token.test.ts` fails the build if the payload ever grows enough to push the QR
+density back down.
 
 The issue date is assigned server-side; a client-supplied date would be unsigned input a holder
 could backdate.
@@ -122,13 +124,23 @@ Create **two** projects from this repo:
 |---|---|---|
 | Root Directory | `studio` | `verify` |
 | `HHGOA_SIGNING_SECRET` | required, identical | required, identical |
-| `NEXT_PUBLIC_VERIFY_BASE_URL` | the verify app's URL | — |
+| `VERIFY_BASE_URL` | the verify app's URL | — |
 | `SITE_URL` | — | the verify app's URL |
 
 `SITE_URL` sets `metadataBase`. Without it, on any non-Vercel host the generated `og:image`
 resolves against `http://localhost:3000` and every shared verify link previews broken.
 
-Deploy verify first so you know its URL, then set `NEXT_PUBLIC_VERIFY_BASE_URL` on studio.
+Deploy verify first so you know its URL, then set `VERIFY_BASE_URL` on studio. Without it set,
+`/api/sign` returns `409` rather than mint a card whose QR points at localhost — the studio UI
+surfaces this as a banner and disables Download/Share until it's fixed.
+
+`VERIFY_BASE_URL` is read at **request time**, so changing it on Vercel and letting the
+function cold-start again is enough — no rebuild required. (Confusingly, the *legacy*
+`NEXT_PUBLIC_VERIFY_BASE_URL` name is still accepted as a fallback, but Next inlines every
+`NEXT_PUBLIC_` variable into the server bundle at build time — editing that specific one does
+require a full rebuild to take effect. This is exactly the bug that shipped `localhost:3001`
+QRs on the first deploy: the value was frozen into the bundle and setting it afterward silently
+did nothing.)
 
 ---
 
@@ -151,5 +163,5 @@ Deploy verify first so you know its URL, then set `NEXT_PUBLIC_VERIFY_BASE_URL` 
 A shared *link's* preview cannot contain the user's photo — there is no storage to host it. The
 share button therefore attaches the **real PNG** directly (native share sheet on mobile;
 download-then-attach on desktop, since X's web intent has no image parameter), and the verify
-link carries a branded `next/og` card with the holder's name, designation and Builder ID.
+link carries a branded `next/og` card with the holder's name, team and Builder ID.
 Adding photo-in-preview would need object storage — roughly 20 lines against Vercel Blob.

@@ -100,6 +100,12 @@ export default async function Page(props: PageProps<"/v/[token]">) {
               This Builder ID could not be verified. It may have been altered or was not issued
               by Hacker House Goa.
             </p>
+            {/* A HHGOA_SIGNING_SECRET mismatch between the two deployed projects produces
+                this exact same "invalid" outcome for every genuine card — indistinguishable
+                from an actual forgery to a visitor, so name the likely operator cause. */}
+            <p className="mt-3 text-xs leading-relaxed text-[#F9E4C1]/45">
+              Just deployed? Check that both projects share the same HHGOA_SIGNING_SECRET.
+            </p>
             <TryAnother className="border-[#CE0E4D] text-[#F9E4C1]" />
           </div>
         </section>

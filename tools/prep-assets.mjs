@@ -281,6 +281,79 @@ async function keyLogo(srcName, outName) {
   console.log(`wrote studio/public/brand/${outName} (${opaque} opaque, ${transparent} transparent)`);
 }
 
+// Nearest-neighbour scale-and-composite `src` onto `dst` at (dx, dy), sized to (w, h).
+// Good enough for a small logo overlay on a plain field; not a general-purpose resizer.
+function compositeScaled(dst, src, dx, dy, w, h) {
+  for (let y = 0; y < h; y++) {
+    const sy = Math.min(src.height - 1, Math.floor((y / h) * src.height));
+    for (let x = 0; x < w; x++) {
+      const sx = Math.min(src.width - 1, Math.floor((x / w) * src.width));
+      const si = (sy * src.width + sx) * 4;
+      const sa = src.data[si + 3] / 255;
+      if (sa === 0) continue;
+      const di = ((dy + y) * dst.width + (dx + x)) * 4;
+      const da = dst.data[di + 3] / 255;
+      const outA = sa + da * (1 - sa);
+      for (let c = 0; c < 3; c++) {
+        dst.data[di + c] =
+          outA === 0 ? 0 : Math.round((src.data[si + c] * sa + dst.data[di + c] * da * (1 - sa)) / outA);
+      }
+      dst.data[di + 3] = Math.round(outA * 255);
+    }
+  }
+}
+
+// A pre-baked static OG image with zero dependency on ImageResponse/satori/sharp. The verify
+// route falls back to this after two failed render attempts, so a rasterisation-level failure
+// in that pipeline — the "Input buffer contains unsupported image format" bug this repo has
+// hit before — still ends in a real image and a 200, not a 500 on a route crawlers request.
+async function makeOgFallback() {
+  const W = 1200, H = 630, BORDER = 16;
+  const GREEN = [0x06, 0x57, 0x1e];
+  const GOLD = [0xfb, 0xb8, 0x02];
+  const png = new PNG({ width: W, height: H });
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      const onBorder = x < BORDER || x >= W - BORDER || y < BORDER || y >= H - BORDER;
+      const [r, g, b] = onBorder ? GOLD : GREEN;
+      png.data[i] = r;
+      png.data[i + 1] = g;
+      png.data[i + 2] = b;
+      png.data[i + 3] = 255;
+    }
+  }
+
+  const logo = await loadPNG(path.join(VERIFY_OUT, "logo-stacked.png"));
+  const logoW = 420;
+  const logoH = Math.round((logo.height / logo.width) * logoW);
+  compositeScaled(png, logo, Math.round((W - logoW) / 2), Math.round((H - logoH) / 2), logoW, logoH);
+
+  const bbox = maskBBox(
+    (() => {
+      const nonGreen = new Uint8Array(W * H);
+      for (let i = 0; i < W * H; i++) {
+        const o = i * 4;
+        if (png.data[o] !== GREEN[0] || png.data[o + 1] !== GREEN[1] || png.data[o + 2] !== GREEN[2]) nonGreen[i] = 1;
+      }
+      return nonGreen;
+    })(),
+    W,
+    H
+  );
+  // Sanity check that the logo actually composited (not just the border ring) — a silent
+  // path mismatch would otherwise ship a fallback that's just a gold rectangle.
+  const ringOnlyPixelCount = W * H - (W - 2 * BORDER) * (H - 2 * BORDER);
+  assert.ok(
+    bbox.count > ringOnlyPixelCount * 1.1,
+    `og-fallback looks like border-only (${bbox.count}px non-green vs ${ringOnlyPixelCount}px ring) — logo composite may have failed`
+  );
+
+  await savePNG(png, path.join(VERIFY_OUT, "og-fallback.png"));
+  console.log(`wrote verify/public/brand/og-fallback.png (${W}x${H})`);
+}
+
 await punchArch();
 await extractBadge();
 await keyLogo("Screenshot 2026-08-12 162618.png", "logo-stacked.png");
@@ -289,3 +362,5 @@ await keyLogo("Screenshot 2026-08-12 162618.png", "logo-stacked.png");
 mkdirSync(VERIFY_OUT, { recursive: true });
 copyFileSync(path.join(OUT, "logo-stacked.png"), path.join(VERIFY_OUT, "logo-stacked.png"));
 console.log("copied verify/public/brand/logo-stacked.png");
+
+await makeOgFallback();

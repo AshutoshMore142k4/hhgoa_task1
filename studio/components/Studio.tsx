@@ -49,6 +49,7 @@ export default function Studio() {
   const [transform, setTransform] = useState<Transform>(IDENTITY);
 
   const [verifyUrl, setVerifyUrl] = useState("https://hhgoa.com");
+  const [signError, setSignError] = useState<string | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -64,6 +65,8 @@ export default function Studio() {
   const displayName = name.trim() || "YOUR NAME";
   const builderId = makeBuilderId(displayName, roleCode);
   const cleanedTeam = cleanTeam(team);
+  // A PFP export carries no QR at all, so a broken verify link only blocks card exports.
+  const exportBlocked = mode === "card" && !!signError;
 
   const fields: CardFields = {
     name: displayName,
@@ -73,7 +76,9 @@ export default function Studio() {
     verifyUrl,
   };
 
-  // Debounced signing — the only network call in the app.
+  // Debounced signing — the only network call in the app. A failure here means the QR baked
+  // into an exported card would point nowhere real, so every failure path sets signError
+  // rather than silently keeping a stale (possibly still-placeholder) verifyUrl.
   useEffect(() => {
     const timer = setTimeout(async () => {
       try {
@@ -82,11 +87,22 @@ export default function Studio() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: displayName, roleCode, team: cleanedTeam }),
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          const body: { error?: string; message?: string } | null = await res.json().catch(() => null);
+          setSignError(
+            body?.error === "verify_base_url_not_configured"
+              ? "Verify URL not configured — QR codes on these cards will not work. Set VERIFY_BASE_URL on the studio project."
+              : (body?.message ?? `Couldn't generate a verify link (HTTP ${res.status}).`)
+          );
+          return;
+        }
         const json = await res.json();
-        if (json.url) setVerifyUrl(json.url);
+        if (json.url) {
+          setVerifyUrl(json.url);
+          setSignError(null);
+        }
       } catch {
-        /* keep the previous URL; the card still renders */
+        setSignError("Couldn't reach the signing server. Check your connection and try again.");
       }
     }, 250);
     return () => clearTimeout(timer);
@@ -256,6 +272,28 @@ export default function Studio() {
                 <Readout label="Builder ID" value={builderId} />
                 <Readout label="Team" value={cleanedTeam || "Solo builder"} />
               </div>
+
+              {/* PFP exports carry no QR (renderPfp never receives verifyUrl), so this
+                  banner — and the export-button lockout below — are scoped to card mode
+                  only. A broken verify link shouldn't block a PFP download. */}
+              {signError ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border-2 border-amber-400 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200"
+                >
+                  <p className="font-bold uppercase tracking-wider text-amber-300">Verify link unavailable</p>
+                  <p className="mt-1">{signError}</p>
+                </div>
+              ) : (
+                <a
+                  href={verifyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="-mt-2 text-center text-[11px] uppercase tracking-widest text-site-cream/60 underline-offset-4 hover:text-gold hover:underline"
+                >
+                  Test this QR ↗
+                </a>
+              )}
             </>
           )}
 
@@ -298,14 +336,14 @@ export default function Studio() {
           <div className="flex flex-col gap-3">
             <button
               onClick={share}
-              disabled={busy}
+              disabled={busy || exportBlocked}
               className="rounded-xl bg-site-yellow px-6 py-4 text-sm font-bold uppercase tracking-widest text-[#06571e] transition hover:brightness-110 disabled:opacity-50"
             >
               Share to X
             </button>
             <button
               onClick={download}
-              disabled={busy}
+              disabled={busy || exportBlocked}
               className="rounded-xl border-2 border-site-yellow px-6 py-4 text-sm font-bold uppercase tracking-widest text-site-yellow transition hover:bg-site-yellow/10 disabled:opacity-50"
             >
               Download PNG
